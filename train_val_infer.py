@@ -1,7 +1,7 @@
-"""Training, fold diagnostics and explicitly selected-checkpoint inference.
+"""Training, fold diagnostics, and explicitly selected-checkpoint inference.
 
 Configure generic paths through the command line. Importing this module does not
-train a model, seed an experiment, create outputs or select a checkpoint.
+train a model, seed an experiment, create outputs, or select a checkpoint.
 """
 from __future__ import annotations
 
@@ -610,7 +610,7 @@ def train_cv(h: Dict):
         # --- Build model
         model = TBModel(h)
 
-        # =========== NEW: print architecture & trainable params ===========
+        # =========== print architecture & trainable params ===========
         print("\n-----------------------------------")
         print(f"[Fold {fold}] Model architecture:")
         print(model)  # full nn.Module tree
@@ -618,7 +618,7 @@ def train_cv(h: Dict):
         print(f"[Fold {fold}] Parameters: total={_format_param_count(total_p)}  "
               f"trainable={_format_param_count(train_p)}")
 
-        # =========== NEW: CAM-relevant sanity checks printed once =========
+        # =========== CAM-relevant sanity checks printed once =========
         # 1) Was a 3×3 inserted? If yes, how many params?
         inserted, pcount, wshape = _summarize_inserted_3x3(model)
         if inserted:
