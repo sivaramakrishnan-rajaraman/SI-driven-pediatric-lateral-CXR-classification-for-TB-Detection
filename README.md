@@ -19,7 +19,7 @@ Each script has an execution guard and requires an explicit command. Importing t
 
 | Package | Recorded version | 
 
-| --- | --- | --- |
+| --- | --- |
 
 | NumPy | 2.0.2 | 
 
