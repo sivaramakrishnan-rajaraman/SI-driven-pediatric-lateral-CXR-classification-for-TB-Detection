@@ -18,14 +18,23 @@ Each script has an execution guard and requires an explicit command. Importing t
 ## Environment and installation
 
 | Package | Recorded version | 
+
 | --- | --- | --- |
+
 | NumPy | 2.0.2 | 
+
 | pandas | 2.2.3 | 
+
 | SciPy | 1.13.1 | 
+
 | scikit-learn | 1.6.1 | 
+
 | statsmodels | 0.14.5 | 
+
 | Matplotlib | 3.9.4 | 
+
 | Python | 3.9.22 | 
+
 
 ## Image inputs and configuration
 
