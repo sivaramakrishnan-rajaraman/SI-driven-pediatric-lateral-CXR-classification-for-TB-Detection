@@ -340,32 +340,6 @@ def sr_point_metrics(y: np.ndarray, pred: np.ndarray, score: Optional[np.ndarray
             "balanced_accuracy": (se + sp) / 2, "Youden_J": se + sp - 1,
             "ROC_AUC": float(roc_auc_score(y, score)) if score is not None and np.unique(y).size == 2 else float("nan")}
 
-
-# Superseded 2026-11-06 implementation, preserved as comments.
-# SUPERSEDED | def sr_composite_intervals(tn: int, fp: int, fn: int, tp: int, alpha: float) -> dict[str, tuple[float, float]]:
-# SUPERSEDED |     """Newcombe independent-proportion score combination and conservative exact bounds.
-# SUPERSEDED | 
-# SUPERSEDED |     MOVER for J = Se - FPR. This is NOT a paired model-reader difference.
-# SUPERSEDED |     CP bounds use two (1-alpha/2) component intervals, with joint >= 1-alpha.
-# SUPERSEDED |     AUC bound is derived from Se*Sp <= AUC <= 1-(1-Se)*(1-Sp), at a FIXED threshold.
-# SUPERSEDED |     """
-# SUPERSEDED |     se, sp = sr_div(tp, tp + fn), sr_div(tn, tn + fp)
-# SUPERSEDED |     if not np.isfinite(se + sp):
-# SUPERSEDED |         return {name: (float("nan"), float("nan")) for name in ("J_score", "BA_score", "J_exact", "BA_exact", "AUC_bound")}
-# SUPERSEDED |     ls, us = sr_ci(tp, tp + fn, alpha)
-# SUPERSEDED |     lc, uc = sr_ci(tn, tn + fp, alpha)
-# SUPERSEDED |     j = se + sp - 1
-# SUPERSEDED |     jl = max(-1.0, j - math.sqrt((se - ls) ** 2 + (sp - lc) ** 2))
-# SUPERSEDED |     ju = min(1.0, j + math.sqrt((us - se) ** 2 + (uc - sp) ** 2))
-# SUPERSEDED |     els, eus = sr_ci(tp, tp + fn, alpha / 2, "beta")
-# SUPERSEDED |     elc, euc = sr_ci(tn, tn + fp, alpha / 2, "beta")
-# SUPERSEDED |     return {"J_score": (jl, ju), "BA_score": ((jl + 1) / 2, (ju + 1) / 2),
-# SUPERSEDED |             "J_exact": (els + elc - 1, eus + euc - 1),
-# SUPERSEDED |             "BA_exact": ((els + elc) / 2, (eus + euc) / 2),
-# SUPERSEDED |             "AUC_bound": (els * elc, 1 - (1 - eus) * (1 - euc))}
-# SUPERSEDED | 
-# SUPERSEDED | 
-
 def sr_composite_intervals(tn: int, fp: int, fn: int, tp: int, alpha: float) -> dict[str, tuple[float, float]]:
     """Conservative transformations of a joint exact binomial component region.
 
@@ -444,94 +418,6 @@ def sr_boot_summary(values: np.ndarray, alpha: float) -> dict[str, Any]:
             "bootstrap_sd": float(np.std(finite, ddof=1)) if len(finite) > 1 else np.nan,
             "degenerate": bool(low == high), "informative": bool(low < high),
             "all_replicates_identical": unique == 1}
-
-
-# Superseded 2026-11-06 implementation, preserved as comments.
-# SUPERSEDED | def sr_metric_rows(y: np.ndarray, pred: np.ndarray, score: Optional[np.ndarray], boot: dict[str, np.ndarray], cfg: StatisticalReanalysisConfig) -> list[dict[str, Any]]:
-# SUPERSEDED |     tn, fp, fn, tp = sr_counts(y, pred)
-# SUPERSEDED |     points = sr_point_metrics(y, pred, score)
-# SUPERSEDED |     denom = {"accuracy": (tp + tn, len(y)), "sensitivity": (tp, tp + fn), "specificity": (tn, tn + fp),
-# SUPERSEDED |              "precision": (tp, tp + fp), "NPV": (tn, tn + fn)}
-# SUPERSEDED |     rows: list[dict[str, Any]] = []
-# SUPERSEDED |     for metric, (x, n) in denom.items():
-# SUPERSEDED |         for method, role in (("wilson", "main"), ("beta", "sensitivity_analysis")):
-# SUPERSEDED |             lo, hi = sr_ci(x, n, cfg.alpha, method)
-# SUPERSEDED |             rows.append({"metric": metric, "point": points[metric], "ci_low": lo, "ci_high": hi,
-# SUPERSEDED |                          "method": "Wilson_score" if method == "wilson" else "Clopper_Pearson_exact",
-# SUPERSEDED |                          "role": role, "numerator": x, "denominator": n,
-# SUPERSEDED |                          "status": "defined" if n else "undefined_zero_denominator",
-# SUPERSEDED |                          "coverage_note": "binomial_working_model_for_sampled_case_mix" if metric in {"precision", "NPV", "accuracy"} else "independent_patient_binomial"})
-# SUPERSEDED |     comp = sr_composite_intervals(tn, fp, fn, tp, cfg.alpha)
-# SUPERSEDED |     # Design-aware alternatives condition on the selected case fraction. They do
-# SUPERSEDED |     # not transport predictive values to a clinical prevalence.
-# SUPERSEDED |     if (tp + fn) > 0 and (tn + fp) > 0:
-# SUPERSEDED |         pi = (tp + fn) / len(y)
-# SUPERSEDED |         ls, us = sr_ci(tp, tp + fn, cfg.alpha / 2, "beta")
-# SUPERSEDED |         lc, uc = sr_ci(tn, tn + fp, cfg.alpha / 2, "beta")
-# SUPERSEDED |         def ratio_bound(a: float, b: float, fallback: float) -> float:
-# SUPERSEDED |             return a / (a + b) if a + b > 0 else fallback
-# SUPERSEDED |         derived = {
-# SUPERSEDED |             "accuracy": (pi * ls + (1 - pi) * lc, pi * us + (1 - pi) * uc),
-# SUPERSEDED |             "precision": (ratio_bound(pi * ls, (1 - pi) * (1 - lc), 0.0),
-# SUPERSEDED |                           ratio_bound(pi * us, (1 - pi) * (1 - uc), 1.0)),
-# SUPERSEDED |             "NPV": (ratio_bound((1 - pi) * lc, pi * (1 - ls), 0.0),
-# SUPERSEDED |                     ratio_bound((1 - pi) * uc, pi * (1 - us), 1.0)),
-# SUPERSEDED |         }
-# SUPERSEDED |         for metric, (low, high) in derived.items():
-# SUPERSEDED |             rows.append({"metric": metric, "point": points[metric], "ci_low": low, "ci_high": high,
-# SUPERSEDED |                          "method": "fixed_case_mix_Bonferroni_CP_components", "role": "design_aware_sensitivity_analysis",
-# SUPERSEDED |                          "status": "conditional_on_observed_case_fraction", "prevalence": pi})
-# SUPERSEDED |         def f1_at(a: float, b: float, positive: bool = True) -> float:
-# SUPERSEDED |             if positive:
-# SUPERSEDED |                 return sr_div(2 * pi * a, pi * (1 + a) + (1 - pi) * (1 - b))
-# SUPERSEDED |             return sr_div(2 * (1 - pi) * b, (1 - pi) * (1 + b) + pi * (1 - a))
-# SUPERSEDED |         def mcc_at(a: float, b: float) -> float:
-# SUPERSEDED |             q = pi * a + (1 - pi) * (1 - b)
-# SUPERSEDED |             return (a + b - 1) * math.sqrt(pi * (1 - pi) / (q * (1 - q))) if 0 < q < 1 else 0.0
-# SUPERSEDED |         # At fixed prevalence, binary F1, macro F1, and MCC are nondecreasing
-# SUPERSEDED |         # in both Se and Sp. Apply their monotone transformations to the joint
-# SUPERSEDED |         # exact component rectangle. The MCC zero at a constant-prediction
-# SUPERSEDED |         # boundary is a continuous limiting value, not a defined point estimate.
-# SUPERSEDED |         for metric, bounds in {
-# SUPERSEDED |             "F1_score": (f1_at(ls, lc), f1_at(us, uc)),
-# SUPERSEDED |             "F1_macro": ((f1_at(ls, lc) + f1_at(ls, lc, False)) / 2,
-# SUPERSEDED |                          (f1_at(us, uc) + f1_at(us, uc, False)) / 2),
-# SUPERSEDED |             "MCC": (max(-1.0, mcc_at(ls, lc)), min(1.0, mcc_at(us, uc))),
-# SUPERSEDED |         }.items():
-# SUPERSEDED |             rows.append({"metric": metric, "point": points[metric], "ci_low": bounds[0], "ci_high": bounds[1],
-# SUPERSEDED |                          "method": "fixed_case_mix_Bonferroni_CP_monotone_transform",
-# SUPERSEDED |                          "role": "supplementary_not_for_manuscript", "status": "conditional_on_observed_case_fraction",
-# SUPERSEDED |                          "prevalence": pi, "averaging": "macro" if metric == "F1_macro" else "binary_TB_positive" if metric == "F1_score" else "not_applicable"})
-# SUPERSEDED |     for metric, key in (("balanced_accuracy", "BA"), ("Youden_J", "J")):
-# SUPERSEDED |         for suffix, role in (("score", "main"), ("exact", "sensitivity_analysis")):
-# SUPERSEDED |             lo, hi = comp[key + "_" + suffix]
-# SUPERSEDED |             rows.append({"metric": metric, "point": points[metric], "ci_low": lo, "ci_high": hi,
-# SUPERSEDED |                          "method": "Newcombe_Wilson_MOVER" if suffix == "score" else "Bonferroni_CP_components",
-# SUPERSEDED |                          "role": role, "status": "defined" if np.isfinite(lo + hi) else "undefined_missing_class"})
-# SUPERSEDED |     if score is not None:
-# SUPERSEDED |         # Use the SAME continuous-score threshold for this bound, not any alternative binary rule.
-# SUPERSEDED |         stn, sfp, sfn, stp = sr_counts(y, (score > cfg.threshold).astype(int))
-# SUPERSEDED |         lo, hi = sr_composite_intervals(stn, sfp, sfn, stp, cfg.alpha)["AUC_bound"]
-# SUPERSEDED |         rows.append({"metric": "ROC_AUC", "point": points["ROC_AUC"], "ci_low": lo, "ci_high": hi,
-# SUPERSEDED |                      "method": "conservative_fixed_threshold_CP_component_bound", "role": "supplementary_bound",
-# SUPERSEDED |                      "status": "conservative_not_rank_specific", "bound_threshold": cfg.threshold,
-# SUPERSEDED |                      "coverage_note": "derived_bound_not_a_standard_AUC_score_interval"})
-# SUPERSEDED |         auc_diagnostic = sr_boot_summary(boot["ROC_AUC"], cfg.alpha)
-# SUPERSEDED |         rows.append({"metric": "ROC_AUC", "point": points["ROC_AUC"],
-# SUPERSEDED |                      "ci_low": np.nan if auc_diagnostic["degenerate"] else auc_diagnostic["ci_low"],
-# SUPERSEDED |                      "ci_high": np.nan if auc_diagnostic["degenerate"] else auc_diagnostic["ci_high"],
-# SUPERSEDED |                      "method": "percentile_if_informative_otherwise_point_only", "role": "main",
-# SUPERSEDED |                      "status": "boundary_CI_not_informative_see_supplementary_bound" if auc_diagnostic["degenerate"] else "nominal_percentile"})
-# SUPERSEDED |     # Retain recomputed bootstrap distributions for transparency, not as main boundary intervals.
-# SUPERSEDED |     for metric, values in boot.items():
-# SUPERSEDED |         summary = sr_boot_summary(values, cfg.alpha)
-# SUPERSEDED |         rows.append({"metric": metric, "point": points[metric], "method": "paired_label_stratified_percentile",
-# SUPERSEDED |                      "role": "supplementary_not_for_manuscript" if metric in {"F1_score", "F1_macro", "MCC"} else "empirical_bootstrap_diagnostic", **summary,
-# SUPERSEDED |                      "status": "degenerate_not_population_certainty" if summary["degenerate"] else "nominal_descriptive"})
-# SUPERSEDED |     return rows
-# SUPERSEDED | 
-# SUPERSEDED | 
-# SUPERSEDED | # %% Paired effects and multiplicity
 
 def sr_metric_rows(y: np.ndarray, pred: np.ndarray, score: Optional[np.ndarray], boot: dict[str, np.ndarray], cfg: StatisticalReanalysisConfig) -> list[dict[str, Any]]:
     """Keep empirical estimates. Change interval limits and reporting roles only."""
