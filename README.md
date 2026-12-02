@@ -12,7 +12,6 @@ The study is an internal evaluation. Its disease-subgroup evaluations share the 
 | `statistical_analysis.py` | CPU-only analysis of frozen predictions, paired reader comparisons, conservative confidence bounds, agreement and exploratory decision curves |
 | `eigencam_visualizations.py` | EigenCAM generation and optional reader-box drawing on existing heatmaps |
 | `requirements.txt` | Direct dependencies, with recorded statistical versions |
-| `.gitignore` | Excludes local data, weights, outputs, environments and credential files |
 
 Each script has an execution guard and requires an explicit command. Importing the model definitions does not start training, run inference, seed an experiment, or create study outputs. The visualization script imports `TBModel` from the training module. The statistical module is independent of PyTorch. 
 
